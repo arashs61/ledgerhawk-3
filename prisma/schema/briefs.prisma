@@ -1,0 +1,70 @@
+// @polsia:user-owned — Monday weekly cash-brief domain. Source-of-truth schema
+// for the Ledgerhawk brief.
+//
+// `userId` is a plain `String` with explicit indexes — User is framework-owned
+// (prisma/schema/auth.prisma, locked), so a Prisma @relation would force a
+// back-relation on User and fail `prisma generate` with P1012. Read by id in
+// app code; integrity is enforced in the route handler.
+
+enum TxKind {
+  INFLOW
+  OUTFLOW
+}
+
+enum InvoiceStatus {
+  OPEN
+  OVERDUE
+  PAID
+  VOID
+}
+
+model Transaction {
+  id          String   @id @default(cuid())
+  userId      String
+  kind        TxKind
+  amountCents Int
+  occurredAt  DateTime
+  weekStart   DateTime
+  description String?
+
+  @@index([userId, occurredAt])
+  @@index([userId, weekStart])
+}
+
+model Invoice {
+  id              String        @id @default(cuid())
+  userId          String
+  clientName      String
+  amountCents     Int
+  issuedAt        DateTime
+  dueAt           DateTime
+  status          InvoiceStatus
+  lastReminderAt  DateTime?
+  promisedAt      DateTime?
+
+  @@index([userId, dueAt])
+  @@index([userId, status])
+}
+
+/// Persisted snapshot of the brief. Optionally written by a future Monday-morning
+/// cron (`[[crons]]` block in polsia.toml) so users see the same numbers on the
+/// page and in their inbox. The brief GET handler currently reads on demand;
+/// writing WeeklyBrief rows is out of scope for v1.
+model WeeklyBrief {
+  id                   String   @id @default(cuid())
+  userId               String
+  weekStart            DateTime
+  moneyInCents         Int
+  moneyOutCents        Int
+  /// Runway formula (kept consistent with src/lib/business/brief.ts):
+  /// `currentCashCents / max(avgWeeklyBurnCents, 1)`, floored at 0 when there
+  /// is no recent outflow.
+  runwayWeeks          Float
+  /// Postgres `text[]` — chosen over `Json` because the consumer only needs ids.
+  topOutInvoiceIds     String[]
+  /// Snapshot timestamp — clients render a localized "Generated …" footer.
+  generatedAt          DateTime @default(now())
+
+  @@unique([userId, weekStart])
+  @@index([userId, weekStart])
+}

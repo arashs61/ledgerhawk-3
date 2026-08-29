@@ -1,0 +1,20 @@
+# @polsia:user-owned — free Render deployment blueprint for Ledgerhawk.
+services:
+  - type: web
+    name: ledgerhawk-3
+    runtime: node
+    plan: free
+    buildCommand: npm ci && npm run build
+    startCommand: npx prisma db push --skip-generate --accept-data-loss && npm start
+    healthCheckPath: /health
+    envVars:
+      - key: DATABASE_URL
+        sync: false
+      - key: BETTER_AUTH_SECRET
+        generateValue: true
+      - key: BETTER_AUTH_URL
+        sync: false
+      - key: NEXT_PUBLIC_APP_URL
+        sync: false
+      - key: SEO_INDEXABLE
+        value: "false"
