@@ -1,0 +1,66 @@
+// @polsia:user-owned — independent billing, approved by the owner. Nile staging only.
+// No relation/back-field is added to the module-owned auth User model.
+
+model SubscriptionCounter {
+  id    String @id
+  value Int
+}
+
+model SubscriptionInvoice {
+  id          String   @id @default(cuid())
+  userId      String
+  network     String
+  planId      String
+  months      Int
+  amountUnits BigInt
+  recipient   String
+  token       String
+  status      String   @default("OPEN")
+  openKey     String?  @unique
+  createdAt   DateTime @default(now())
+  expiresAt   DateTime
+  payment     SubscriptionPayment?
+
+  @@unique([network, amountUnits])
+  @@index([userId, network, createdAt])
+}
+
+model SubscriptionPayment {
+  id           String              @id @default(cuid())
+  invoiceId    String              @unique
+  invoice      SubscriptionInvoice @relation(fields: [invoiceId], references: [id], onDelete: Restrict)
+  network      String
+  txId         String
+  eventIndex   Int
+  evidence     Json
+  paidAt       DateTime
+  grantedUntil DateTime
+
+  @@unique([network, txId])
+}
+
+model SubscriptionMembership {
+  id        String   @id @default(cuid())
+  userId    String
+  network   String
+  expiresAt DateTime
+
+  @@unique([userId, network])
+}
+
+model SubscriptionRateLimit {
+  key     String @id
+  window  BigInt
+  count   Int
+}
+
+model SubscriptionAudit {
+  id        String   @id @default(cuid())
+  userId    String
+  invoiceId String?
+  txId      String?
+  code      String
+  createdAt DateTime @default(now())
+
+  @@index([userId, createdAt])
+}
